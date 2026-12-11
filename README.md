@@ -1,6 +1,6 @@
 # IS794 | Deteksi Penggunaan Helm
 
-Demo Streamlit untuk mendeteksi kelas `helmet` dan `nohelmet` pada foto pengendara. Pengguna bisa mengunggah JPG/PNG atau mengambil satu foto lewat kamera.
+Demo Streamlit untuk mendeteksi kelas `helmet` dan `nohelmet`. Pilih **Webcam live**, klik **Start**, dan izinkan kamera untuk melihat deteksi terus-menerus. Pilih **Unggah foto** untuk menguji JPG atau PNG.
 
 ## Model
 
@@ -10,7 +10,7 @@ Aplikasi memakai YOLO26m dengan ukuran inferensi 640 piksel. Confidence default 
 
 - Ekspor Roboflow v11 dipakai untuk training, validation, dan test.
 - Foto asli di Google Drive dipakai untuk EDA.
-- Inferensi memakai bobot terlatih dan foto dari pengguna. Dataset penelitian dan API key Roboflow tersimpan terpisah dari aplikasi.
+- Inferensi memakai bobot terlatih dan gambar dari foto atau webcam. Dataset penelitian dan API key Roboflow tersimpan terpisah dari aplikasi.
 
 ## Jalankan di laptop
 
@@ -21,4 +21,15 @@ python -m streamlit run app.py
 
 ## Deploy
 
-Pilih repo ini di Streamlit Community Cloud dan isi main file path dengan `app.py`. Setelah app terbuka, uji satu foto dan pastikan tampilan menunjukkan **YOLO26m · 640 px · confidence 0.23**.
+Pilih repo ini di Streamlit Community Cloud dan isi main file path dengan `app.py`. Uji webcam dan unggah foto. Pastikan tampilan menunjukkan **YOLO26m · 640 px · confidence 0.23**.
+
+Jika koneksi video berhenti di **Connecting**, cek izin kamera. Sebagian jaringan memerlukan relay TURN. Bila punya kredensial TURN sementara, tambahkan ke menu **Secrets** aplikasi Streamlit:
+
+```toml
+[webrtc_turn]
+urls = ["turn:host.example.com:3478"]
+username = "username-sementara"
+credential = "credential-sementara"
+```
+
+Gunakan nilai dari penyedia TURN. Simpan konfigurasi TURN di Secrets dan jangan commit ke GitHub.

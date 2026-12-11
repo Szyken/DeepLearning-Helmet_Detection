@@ -3,8 +3,10 @@ import json
 from pathlib import Path
 from threading import Lock
 
+import av
 import streamlit as st
 from PIL import Image, ImageOps
+from streamlit_webrtc import WebRtcMode, webrtc_streamer
 from ultralytics import YOLO
 
 
@@ -38,13 +40,53 @@ except (FileNotFoundError, KeyError, ValueError, TypeError) as error:
     st.stop()
 
 st.caption(f"YOLO26m · {size} px · confidence {confidence:.2f}")
-mode = st.radio("Sumber gambar", ["Unggah foto", "Kamera"], horizontal=True)
-image_file = (
-    st.file_uploader("Pilih gambar JPG atau PNG", type=["jpg", "jpeg", "png"])
-    if mode == "Unggah foto"
-    else st.camera_input("Ambil foto")
-)
-if image_file is not None:
+
+
+def detect(image):
+    with prediction_lock:
+        return model.predict(
+            image, conf=confidence, imgsz=size, verbose=False, **options
+        )[0]
+
+
+mode = st.radio("Sumber gambar", ["Webcam live", "Unggah foto"], horizontal=True)
+if mode == "Webcam live":
+    st.write("Klik **Start** dan izinkan akses kamera.")
+    ice_servers = [{"urls": ["stun:stun.l.google.com:19302"]}]
+    try:
+        turn = st.secrets.get("webrtc_turn")
+    except FileNotFoundError:
+        turn = None
+    if turn:
+        required = ("urls", "username", "credential")
+        if not all(turn.get(key) for key in required):
+            st.error("Pengaturan TURN perlu urls, username, dan credential.")
+            st.stop()
+        ice_servers.append({key: turn[key] for key in required})
+
+    def annotate_frame(frame):
+        result = detect(frame.to_ndarray(format="bgr24"))
+        output = av.VideoFrame.from_ndarray(result.plot(), format="bgr24")
+        if frame.time_base is not None:
+            output.pts, output.time_base = frame.pts, frame.time_base
+        return output
+
+    webrtc_streamer(
+        key="helmet-live",
+        mode=WebRtcMode.SENDRECV,
+        rtc_configuration={"iceServers": ice_servers},
+        media_stream_constraints={
+            "audio": False,
+            "video": {"width": {"ideal": 640}, "height": {"ideal": 480},
+                      "frameRate": {"ideal": 10, "max": 15}},
+        },
+        video_frame_callback=annotate_frame,
+        async_processing=True,
+    )
+else:
+    image_file = st.file_uploader("Pilih gambar JPG atau PNG", type=["jpg", "jpeg", "png"])
+    if image_file is None:
+        st.stop()
     try:
         with Image.open(image_file) as original:
             image = ImageOps.exif_transpose(original).convert("RGB")
@@ -52,12 +94,8 @@ if image_file is not None:
         st.error("Gambar tidak bisa dibuka. Coba foto JPG atau PNG lain.")
         st.stop()
 
-    with st.spinner("Mendeteksi helm..."), prediction_lock:
-        result = model.predict(
-            image, conf=confidence, imgsz=size, verbose=False, **options
-        )[0]
-        annotated = result.plot()
-
-    st.image(annotated, channels="BGR", caption="Hasil deteksi")
+    with st.spinner("Mendeteksi helm..."):
+        result = detect(image)
+    st.image(result.plot(), channels="BGR", caption="Hasil deteksi")
     if not len(result.boxes):
         st.info("Belum ada deteksi pada confidence ini.")

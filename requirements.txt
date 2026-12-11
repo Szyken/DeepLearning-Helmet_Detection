@@ -1,2 +1,4 @@
 streamlit
 ultralytics==8.4.226
+streamlit-webrtc==0.79.1
+av
