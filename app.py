@@ -9,6 +9,10 @@ from PIL import Image, ImageOps
 from streamlit_webrtc import WebRtcMode, webrtc_streamer
 from ultralytics import YOLO
 
+# shortcut: threshold helmet masih uji webcam, kalibrasi ulang setelah tersedia foto berlabel.
+HELMET_CONFIDENCE = 0.75
+NOHELMET_CONFIDENCE = 0.23
+
 
 @st.cache_resource
 def load_model(path, modified_ns, expected_hash):
@@ -27,26 +31,37 @@ try:
     weights = folder / "best.pt"
     if config["model"] != "YOLO26m" or config["weights"] != weights.name:
         raise ValueError("Gunakan pasangan best.pt dan config.json dari YOLO26m/deploy.")
-    confidence = float(config["conf"])
     size = int(config["imgsz"])
-    if not 0 < confidence < 1 or size <= 0:
-        raise ValueError("Confidence atau ukuran input di config.json tidak valid.")
+    if size != 640:
+        raise ValueError("Gunakan paket YOLO26m dengan ukuran inferensi 640.")
     options = {key: config[key] for key in ("rect", "augment", "max_det")}
     model, prediction_lock = load_model(
         str(weights), weights.stat().st_mtime_ns, config["sha256"]
     )
+    names = model.names
+    if set(names.values()) != {"helmet", "nohelmet"}:
+        raise ValueError("Bobot harus memiliki kelas helmet dan nohelmet.")
+    helmet_class = next(index for index, name in names.items() if name == "helmet")
 except (FileNotFoundError, KeyError, ValueError, TypeError) as error:
     st.error(f"Siapkan best.pt dan config.json di folder yang sama dengan app.py. {error}")
     st.stop()
 
-st.caption(f"YOLO26m · {size} px · confidence {confidence:.2f}")
+st.caption(
+    f"YOLO26m · {size} px · helmet ≥ {HELMET_CONFIDENCE:.2f} · "
+    f"nohelmet ≥ {NOHELMET_CONFIDENCE:.2f}"
+)
 
 
 def detect(image):
     with prediction_lock:
-        return model.predict(
-            image, conf=confidence, imgsz=size, verbose=False, **options
+        result = model.predict(
+            image, conf=NOHELMET_CONFIDENCE, imgsz=size, verbose=False, **options
         )[0]
+    scores = result.boxes.conf
+    keep = (scores >= NOHELMET_CONFIDENCE) & (
+        (result.boxes.cls != helmet_class) | (scores >= HELMET_CONFIDENCE)
+    )
+    return result[keep]
 
 
 mode = st.radio("Sumber gambar", ["Webcam live", "Unggah foto"], horizontal=True)
@@ -65,7 +80,8 @@ if mode == "Webcam live":
         ice_servers.append({key: turn[key] for key in required})
 
     def annotate_frame(frame):
-        result = detect(frame.to_ndarray(format="bgr24"))
+        mirrored = frame.to_ndarray(format="bgr24")[:, ::-1].copy()
+        result = detect(mirrored)
         output = av.VideoFrame.from_ndarray(result.plot(), format="bgr24")
         if frame.time_base is not None:
             output.pts, output.time_base = frame.pts, frame.time_base
@@ -77,7 +93,7 @@ if mode == "Webcam live":
         rtc_configuration={"iceServers": ice_servers},
         media_stream_constraints={
             "audio": False,
-            "video": {"width": {"ideal": 640}, "height": {"ideal": 480},
+            "video": {"width": {"ideal": 1280}, "height": {"ideal": 720},
                       "frameRate": {"ideal": 10, "max": 15}},
         },
         video_frame_callback=annotate_frame,
@@ -98,4 +114,4 @@ else:
         result = detect(image)
     st.image(result.plot(), channels="BGR", caption="Hasil deteksi")
     if not len(result.boxes):
-        st.info("Belum ada deteksi pada confidence ini.")
+        st.info("Belum ada deteksi yang melewati threshold kelasnya.")
