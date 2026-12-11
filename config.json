@@ -1,0 +1,19 @@
+{
+  "model": "YOLO26m",
+  "weights": "best.pt",
+  "sha256": "c41bbb3043a81ec037abf866506b7d57e407c42a514477b609220cd0bda99024",
+  "source_checkpoint": "/content/drive/MyDrive/IS794_runs/20261211-121918-15c10e/YOLO26m/Main_YOLO26m_Up/weights/best.pt",
+  "threshold_source": "validation_macro_f1",
+  "conf": 0.23,
+  "imgsz": 640,
+  "rect": false,
+  "augment": false,
+  "max_det": 300,
+  "classes": [
+    "helmet",
+    "nohelmet"
+  ],
+  "ultralytics": "8.4.226",
+  "dataset": "HelmetDetection v11",
+  "seed": 42
+}
