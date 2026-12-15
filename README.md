@@ -4,7 +4,7 @@ Proyek kelompok **IS794 Deep Learning** yang membandingkan YOLO26m dan RT-DETR-L
 
 ## Demo Streamlit
 
-[Buka demo deteksi helm](https://nama-app.streamlit.app)
+[Buka demo deteksi helm](https://deeplearning-helmetdetection-anzn2wfpp8bknso4kteakp.streamlit.app/)
 
 - **Webcam live** — Klik **Start** dan izinkan kamera. Preview dicerminkan seperti cermin, dan hasil deteksi diperbarui selama video berjalan.
 - **Unggah foto** — Pilih gambar JPG atau PNG untuk melihat hasil deteksi pada satu foto.
