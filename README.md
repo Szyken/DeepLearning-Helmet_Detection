@@ -13,7 +13,6 @@ Proyek kelompok **IS794 Deep Learning** yang membandingkan YOLO26m dan RT-DETR-L
 
 Poster kelompok merangkum tujuan penelitian, alur pengolahan dataset, dan perbandingan hasil YOLO26m dengan RT-DETR-L.
 
-![Poster penelitian IS794 tentang deteksi penggunaan helm pada pengendara motor](assets/poster-is794.png)
 <img width="890" height="1268" alt="image" src="https://github.com/user-attachments/assets/aaefdbd9-0496-4ef5-a615-5d42a1badcb3" />
 
 ## Dataset dan evaluasi
