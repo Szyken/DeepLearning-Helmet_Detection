@@ -11,7 +11,6 @@ from PIL import Image, ImageOps
 from streamlit_webrtc import WebRtcMode, webrtc_streamer
 from ultralytics import YOLO
 
-# shortcut: threshold helmet masih uji webcam, kalibrasi ulang setelah tersedia foto berlabel.
 HELMET_CONFIDENCE = 0.75
 NOHELMET_CONFIDENCE = 0.23
 
