@@ -4,14 +4,21 @@ from pathlib import Path
 from threading import Lock
 
 import av
+import cv2
+import numpy as np
 import streamlit as st
 from PIL import Image, ImageOps
 from streamlit_webrtc import WebRtcMode, webrtc_streamer
 from ultralytics import YOLO
 
-# shortcut: threshold helmet masih uji webcam, kalibrasi ulang setelah tersedia foto berlabel.
 HELMET_CONFIDENCE = 0.75
 NOHELMET_CONFIDENCE = 0.23
+
+# Warna format BGR: hijau untuk helmet, merah untuk nohelmet
+CLASS_COLORS = {
+    "helmet": (0, 200, 0),
+    "nohelmet": (0, 0, 255),
+}
 
 
 @st.cache_resource
@@ -64,6 +71,37 @@ def detect(image):
     return result[keep]
 
 
+def draw_detections(image_bgr, result):
+    annotated = image_bgr.copy()
+    for box in result.boxes:
+        cls_id = int(box.cls[0])
+        score = float(box.conf[0])
+        label_name = names[cls_id]
+        color = CLASS_COLORS.get(label_name, (255, 255, 255))
+
+        x1, y1, x2, y2 = map(int, box.xyxy[0])
+        label_text = f"{label_name} {score:.2f}"
+
+        # Gambar kotak deteksi
+        cv2.rectangle(annotated, (x1, y1), (x2, y2), color, 2)
+
+        # Gambar background label agar tulisan jelas terbaca
+        (tw, th), _ = cv2.getTextSize(label_text, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
+        text_y1 = max(y1 - th - 8, 0)
+        cv2.rectangle(annotated, (x1, text_y1), (x1 + tw + 6, text_y1 + th + 8), color, -1)
+        cv2.putText(
+            annotated,
+            label_text,
+            (x1 + 3, text_y1 + th + 3),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            (255, 255, 255),
+            2,
+            cv2.LINE_AA,
+        )
+    return annotated
+
+
 mode = st.radio("Sumber gambar", ["Webcam live", "Unggah foto"], horizontal=True)
 if mode == "Webcam live":
     st.write("Klik **Start** dan izinkan akses kamera.")
@@ -82,7 +120,8 @@ if mode == "Webcam live":
     def annotate_frame(frame):
         mirrored = frame.to_ndarray(format="bgr24")[:, ::-1].copy()
         result = detect(mirrored)
-        output = av.VideoFrame.from_ndarray(result.plot(), format="bgr24")
+        annotated = draw_detections(mirrored, result)
+        output = av.VideoFrame.from_ndarray(annotated, format="bgr24")
         if frame.time_base is not None:
             output.pts, output.time_base = frame.pts, frame.time_base
         return output
@@ -112,6 +151,8 @@ else:
 
     with st.spinner("Mendeteksi helm..."):
         result = detect(image)
-    st.image(result.plot(), channels="BGR", caption="Hasil deteksi")
+        image_bgr = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+        annotated_bgr = draw_detections(image_bgr, result)
+    st.image(annotated_bgr, channels="BGR", caption="Hasil deteksi")
     if not len(result.boxes):
         st.info("Belum ada deteksi yang melewati threshold kelasnya.")
